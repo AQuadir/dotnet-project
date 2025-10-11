@@ -1,6 +1,7 @@
 ﻿using AuthWebApiDemo.Entities;
 using AuthWebApiDemo.Models;
 using AuthWebApiDemo.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -39,6 +40,20 @@ namespace AuthWebApiDemo.Controllers
                 return BadRequest("Username/Password is wrong.");
             
             return Ok(token);
+        }
+
+        [HttpGet("Auth-endpoint")]
+        [Authorize]
+        public ActionResult AuthCheck()
+        {
+            return Ok();
+        }
+
+        [HttpGet("Admin-endpoint")]
+        [Authorize(Roles ="Admin")]
+        public ActionResult AdminCheck()
+        {
+            return Ok();
         }
 
     }
