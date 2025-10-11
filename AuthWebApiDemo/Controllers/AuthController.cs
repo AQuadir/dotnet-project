@@ -33,12 +33,22 @@ namespace AuthWebApiDemo.Controllers
         }
 
         [HttpPost("login")]
-        public async Task<ActionResult<string>> Login(UserDto request)
+        public async Task<ActionResult<TokenResponseDto>> Login(UserDto request)
         {
             var token = await _authService.LoginAsync(request);
             if (token is null)
                 return BadRequest("Username/Password is wrong.");
             
+            return Ok(token);
+        }
+
+        [HttpPost("refresh-token")]
+        public async Task<ActionResult<TokenResponseDto>> RefreshToken(RefreshTokenRequestDto request)
+        {
+            var token = await _authService.RefreshTokenAsync(request);
+            if (token is null)
+                return BadRequest("Invalid/Expired Token.");
+
             return Ok(token);
         }
 

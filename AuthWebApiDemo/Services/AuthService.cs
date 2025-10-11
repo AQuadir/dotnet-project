@@ -1,6 +1,7 @@
 ﻿using AuthWebApiDemo.Data;
 using AuthWebApiDemo.Entities;
 using AuthWebApiDemo.Models;
+using Azure.Core;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -35,7 +36,7 @@ namespace AuthWebApiDemo.Services
             return user;
         }
 
-        public async Task<string?> LoginAsync(UserDto request)
+        public async Task<TokenResponseDto?> LoginAsync(UserDto request)
         {
             User? user = await _context.Users.FirstOrDefaultAsync(u => u.Username == request.Username);
             if (user == null)
@@ -45,9 +46,26 @@ namespace AuthWebApiDemo.Services
             if (new PasswordHasher<User>().VerifyHashedPassword(user, user.PasswordHash, request.Password) == PasswordVerificationResult.Failed)
                 return null;
 
-            string token = CreateToken(user);
+            var token = new TokenResponseDto
+            {
+                AccessToken = CreateToken(user),
+                RefreshToken = await GenerateAndSaveRefreshToken(user)
+            };
 
             return token;
+        }
+
+        private async Task<string> GenerateAndSaveRefreshToken(User user)
+        {
+            var randomNumber = new byte[32];
+            using var rng = System.Security.Cryptography.RandomNumberGenerator.Create();
+            rng.GetBytes(randomNumber);
+            var refreshToken = Convert.ToBase64String(randomNumber);
+            user.RefreshToken = refreshToken;
+            user.RefreshTokenExpiry = DateTime.UtcNow.AddDays(1); // Set expiry as needed
+            //_context.Users.Update(user);
+            await _context.SaveChangesAsync();
+            return refreshToken;
         }
 
         private string CreateToken(User user)
@@ -74,6 +92,21 @@ namespace AuthWebApiDemo.Services
             );
 
             return new JwtSecurityTokenHandler().WriteToken(tokenDescriptor);
+        }
+
+        public async Task<TokenResponseDto?> RefreshTokenAsync(RefreshTokenRequestDto request)
+        {
+            var user = await  _context.Users.FindAsync(request.UserId);
+            if (user == null || user.RefreshToken != request.RefreshToken || user.RefreshTokenExpiry <= DateTime.UtcNow)
+                return null;
+
+            var token = new TokenResponseDto
+            {
+                AccessToken = CreateToken(user),
+                RefreshToken = await GenerateAndSaveRefreshToken(user)
+            };
+
+            return token;
         }
     }
 }
